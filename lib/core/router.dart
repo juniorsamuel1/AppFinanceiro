@@ -1,8 +1,9 @@
 import 'package:finance_app/core/providers.dart';
-import 'package:finance_app/presentation/screens/account_detail_screen.dart'; // <-- NOVO IMPORT
+import 'package:finance_app/presentation/screens/account_detail_screen.dart';
 import 'package:finance_app/presentation/screens/auth_screen.dart';
 import 'package:finance_app/presentation/screens/home_screen.dart';
 import 'package:finance_app/presentation/screens/splash_screen.dart';
+import 'package:finance_app/presentation/screens/main_layout_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -22,17 +23,26 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/login',
         builder: (context, state) => const AuthScreen(),
       ),
-      GoRoute(
-        path: '/home',
-        builder: (context, state) => const HomeScreen(),
+      
+      // Rota principal com Layout
+      ShellRoute(
+        builder: (context, state, child) {
+          return MainLayoutScreen(child: child);
+        },
         routes: [
-          // Rota Aninhada: /home/account/UUID_DA_CONTA
           GoRoute(
-            path: 'account/:id', // :id é o parâmetro
-            builder: (context, state) {
-              final accountId = state.pathParameters['id']!;
-              return AccountDetailScreen(accountId: accountId);
-            },
+            path: '/home',
+            builder: (context, state) => const HomeScreen(),
+            routes: [
+              // Rota Aninhada: /home/account/UUID_DA_CONTA
+              GoRoute(
+                path: 'account/:id',
+                builder: (context, state) {
+                  final accountId = state.pathParameters['id']!;
+                  return AccountDetailScreen(accountId: accountId);
+                },
+              ),
+            ],
           ),
         ],
       ),

@@ -17,33 +17,53 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   String? _errorMessage;
 
   Future<void> _signIn() async {
+    // Validação básica antes de enviar
+    if (_emailController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) {
+      setState(() {
+        _errorMessage = 'Por favor, preencha email e senha.';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      await ref.read(supabaseProvider).auth.signInWithPassword(
+      final response = await ref.read(supabaseProvider).auth.signInWithPassword(
             email: _emailController.text.trim(),
             password: _passwordController.text.trim(),
           );
+      
+      // Verifica se o login foi bem-sucedido
+      if (response.user == null) {
+        throw AuthException('Login falhou - usuário não encontrado');
+      }
+      
     } on AuthException catch (e) {
-      // DEBUG: Imprime o erro completo no console
       print('--- ERRO DETALHADO (SignIn) ---');
-      print(e);
+      print('Mensagem: ${e.message}');
+      print('Código: ${e.statusCode}');
       print('---------------------------------');
       
       setState(() {
-        _errorMessage = e.message; // Mantemos a mensagem original por enquanto
+        // Traduz mensagens de erro comuns
+        if (e.message.contains('Invalid login credentials')) {
+          _errorMessage = 'Email ou senha incorretos.';
+        } else if (e.message.contains('Email not confirmed')) {
+          _errorMessage = 'Por favor, confirme seu email antes de fazer login.';
+        } else {
+          _errorMessage = 'Erro ao fazer login: ${e.message}';
+        }
       });
     } catch (e) {
-      // DEBUG: Imprime o erro completo no console
       print('--- ERRO DETALHADO (SignIn Catch-All) ---');
       print(e);
       print('---------------------------------');
       
       setState(() {
-        _errorMessage = 'Ocorreu um erro inesperado. Verifique o console.';
+        _errorMessage = 'Ocorreu um erro inesperado. Tente novamente.';
       });
     } finally {
       if (mounted) {
@@ -55,51 +75,103 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _signUp() async {
-    // 1. Ativa o 'loading' e limpa erros anteriores
+    // Validação básica antes de enviar
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+    
+    if (email.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'Por favor, preencha email e senha.';
+      });
+      return;
+    }
+    
+    // Validação de email
+    if (!email.contains('@') || !email.contains('.')) {
+      setState(() {
+        _errorMessage = 'Por favor, insira um email válido.';
+      });
+      return;
+    }
+    
+    // Validação de senha (mínimo 6 caracteres - padrão do Supabase)
+    if (password.length < 6) {
+      setState(() {
+        _errorMessage = 'A senha deve ter no mínimo 6 caracteres.';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final email = _emailController.text.trim();
-      final password = _passwordController.text.trim();
-
-      // 2. Chama a função de cadastro do Supabase
-      // Como desativamos a "confirmação de e-mail" no painel,
-      // isso irá criar o usuário E logar automaticamente.
-      await ref.read(supabaseProvider).auth.signUp(
+      // CORREÇÃO CRÍTICA: Agora usando os parâmetros corretos
+      final response = await ref.read(supabaseProvider).auth.signUp(
             email: email,
             password: password,
+            // Opcional: adicionar metadata do usuário
+            data: {
+              'display_name': email.split('@')[0], // Nome de exibição padrão
+            },
           );
       
-      // 3. Sucesso!
-      // Não precisamos fazer nada aqui. O GoRouter (no router.dart)
-      // vai detectar a mudança no 'authStreamProvider' e
-      // vai nos redirecionar para a '/home' automaticamente.
-
+      print('--- CADASTRO BEM-SUCEDIDO ---');
+      print('User ID: ${response.user?.id}');
+      print('Email: ${response.user?.email}');
+      print('Session: ${response.session != null ? "Criada" : "Aguardando confirmação"}');
+      print('-----------------------------');
+      
+      // Verifica se precisa confirmar email
+      if (response.session == null) {
+        // Se a confirmação de email está habilitada
+        setState(() {
+          _errorMessage = null;
+        });
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Cadastro realizado! Verifique seu email para confirmar a conta.'),
+              backgroundColor: Colors.green,
+              duration: Duration(seconds: 5),
+            ),
+          );
+        }
+      } else {
+        // Se a confirmação de email está desabilitada, o usuário já está logado
+        print('Usuário logado automaticamente após cadastro.');
+      }
+      
     } on AuthException catch (e) {
-      // 4. Erro de autenticação
-      // DEBUG: Imprime o erro completo no console
       print('--- ERRO DETALHADO (SignUp) ---');
-      print(e);
+      print('Mensagem: ${e.message}');
+      print('Código: ${e.statusCode}');
       print('---------------------------------');
       
       setState(() {
-        _errorMessage = e.message; // Mantemos a mensagem original
+        // Traduz mensagens de erro comuns
+        if (e.message.contains('User already registered')) {
+          _errorMessage = 'Este email já está cadastrado. Faça login.';
+        } else if (e.message.contains('anonymous_provider_disabled')) {
+          _errorMessage = 'Erro de configuração. Verifique as configurações de autenticação no Supabase.';
+        } else if (e.message.contains('Password should be at least')) {
+          _errorMessage = 'A senha deve ter no mínimo 6 caracteres.';
+        } else {
+          _errorMessage = 'Erro ao criar conta: ${e.message}';
+        }
       });
     } catch (e) {
-      // 5. Erro genérico
-      // DEBUG: Imprime o erro completo no console
       print('--- ERRO DETALHADO (SignUp Catch-All) ---');
       print(e);
       print('---------------------------------');
       
       setState(() {
-        _errorMessage = 'Ocorreu um erro inesperado. Verifique o console.';
+        _errorMessage = 'Ocorreu um erro inesperado. Tente novamente.';
       });
     } finally {
-      // 6. Desativa o 'loading'
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -117,18 +189,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Definindo o padding do Card (similar a mb-6, py-6 do Vuexy)
     const cardPadding = 30.0; 
     
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420), // Levemente mais largo
+          constraints: const BoxConstraints(maxWidth: 420),
           child: Card(
-            // Card Theme já configura elevation e shape
             child: Padding(
               padding: const EdgeInsets.all(cardPadding),
-              child: SingleChildScrollView( // Garante que o layout se ajuste em telas menores
+              child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -148,43 +218,68 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 32), // Espaçamento mb-6
+                    const SizedBox(height: 32),
                     
                     // --- TÍTULOS DE BEM-VINDO ---
                     Text(
-                      'Bem-vindo(a) ao Financeiro! 👋', // Adaptado de "Welcome to Vuexy! 👋"
+                      'Bem-vindo(a) ao Financeiro! 👋',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                       textAlign: TextAlign.left,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Faça login na sua conta e comece a aventura', // Adaptado de "Please sign-in..."
+                      'Faça login na sua conta e comece a aventura',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
                       textAlign: TextAlign.left,
                     ),
-                    const SizedBox(height: 32), // Espaçamento mb-6
+                    const SizedBox(height: 32),
 
                     // --- FORMULÁRIO ---
                     TextField(
                       controller: _emailController,
-                      decoration: const InputDecoration(labelText: 'Email ou Usuário'), // Adaptado de "Email or Username"
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        hintText: 'seu@email.com',
+                      ),
                       keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      enableSuggestions: false,
                     ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _passwordController,
-                      decoration: const InputDecoration(labelText: 'Senha'),
+                      decoration: const InputDecoration(
+                        labelText: 'Senha',
+                        hintText: 'Digite sua senha',
+                      ),
                       obscureText: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
                     ),
                     const SizedBox(height: 32),
                     
                     if (_errorMessage != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16.0),
-                        child: Text(
-                          _errorMessage!,
-                          style: const TextStyle(color: Colors.red),
-                          textAlign: TextAlign.center,
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.red.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.error_outline, color: Colors.red.shade700, size: 20),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _errorMessage!,
+                                  style: TextStyle(color: Colors.red.shade700, fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     
@@ -194,18 +289,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         : ElevatedButton(
                             onPressed: _signIn,
                             style: ElevatedButton.styleFrom(
-                              // Padding vertical para fazer o botão parecer maior (mb-6 do Vuexy)
                               padding: const EdgeInsets.symmetric(vertical: 14), 
                             ),
                             child: const Text('Entrar'),
                           ),
                     
-                    const SizedBox(height: 16), // Espaçamento mb-4
+                    const SizedBox(height: 16),
 
                     // --- LINK DE CADASTRO ---
                     Center(
                       child: TextButton(
-                        onPressed: _signUp,
+                        onPressed: _isLoading ? null : _signUp,
                         style: TextButton.styleFrom(
                           foregroundColor: Theme.of(context).colorScheme.primary,
                         ),
@@ -237,12 +331,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.facebook, size: 24),
-                          onPressed: () {},
+                          onPressed: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Login com Facebook em desenvolvimento')),
+                            );
+                          },
                           color: Colors.blue.shade800,
                         ),
                         IconButton(
                           icon: const Icon(Icons.g_mobiledata, size: 28),
-                          onPressed: () {},
+                          onPressed: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Login com Google em desenvolvimento')),
+                            );
+                          },
                           color: Colors.red,
                         ),
                       ],
