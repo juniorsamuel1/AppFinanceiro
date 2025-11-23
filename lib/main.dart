@@ -26,15 +26,13 @@ const MaterialColor vuexyPrimary = MaterialColor(
   },
 );
 
-// --- DEFINIÇÃO DO CARD THEME (Para ser usado na atribuição) ---
-const vuexyCardTheme = CardTheme( // Usando o construtor CardTheme
+// --- CORREÇÃO: Usando CardThemeData em vez de CardTheme ---
+const vuexyCardTheme = CardThemeData(
   elevation: 0, // Cards planos, estilo Vuexy
   shape: RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(10)),
   ),
 );
-// -----------------------------------------------------------
-
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -101,8 +99,8 @@ class MyApp extends ConsumerWidget {
           labelStyle: TextStyle(color: Colors.grey.shade600),
           hintStyle: TextStyle(color: Colors.grey.shade400),
         ),
-        // --- CORREÇÃO FINAL DE TIPO: Usamos o CAST para resolver a incompatibilidade ---
-        cardTheme: vuexyCardTheme as CardThemeData, 
+        // --- CORREÇÃO: Agora usando CardThemeData diretamente ---
+        cardTheme: vuexyCardTheme,
         // ------------------------------------------
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
