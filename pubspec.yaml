@@ -1,0 +1,42 @@
+name: finance_app
+description: Aplicativo de finanças pessoais e gestão de assinaturas com previsão de gastos.
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  
+  # Backend e Autenticação
+  supabase_flutter: ^2.5.0
+  
+  # Gerenciamento de Estado (Conforme arquitetura)
+  flutter_riverpod: ^2.5.1
+  
+  # Roteamento
+  go_router: ^14.1.0
+  
+  # Utilitários
+  intl: 0.20.2 # Para formatação de datas e moedas
+  
+  # --- NOVO ---
+  fl_chart: ^0.68.0 # Biblioteca para gráficos de projeção
+  dio: ^5.4.3 # Para chamadas HTTP fora do Supabase client (Edge Functions)
+  
+  cupertino_icons: ^1.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+# pubspec.yaml
